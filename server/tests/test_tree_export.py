@@ -11,6 +11,7 @@ business), an ``inventory_name``, stored Jinja and YAML-ambiguous strings, and t
 
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import subprocess
@@ -175,6 +176,36 @@ def other(tmp_path):
 
 
 # ------------------------------------------------------------------ the format
+
+
+def test_node_metadata_round_trips_with_host_vars(tmp_path, session, other):
+    source = {
+        "all": {
+            "meta": {"asset_id": "0007"},
+            "children": {
+                "example-tools": {
+                    "kind": "group",
+                    "inventory_name": "sample_tools",
+                    "meta": {"labels": ["fictional", "offline"]},
+                    "hosts": {"example-01": {"meta": "host variable", "serial": "0012"}},
+                    "host_meta": {"example-01": {"asset_id": "0012", "checked": False}},
+                },
+            },
+        },
+    }
+    filename = tmp_path / "input.json"
+    filename.write_text(json.dumps(source), encoding="utf-8")
+    import_tree_report(session, json.loads(filename.read_text(encoding="utf-8")))
+    session.commit()
+    exported = export_tree(session)
+    assert exported == source
+
+    saved = tmp_path / "tree.json"
+    saved.write_text(json.dumps(exported), encoding="utf-8")
+    reloaded = import_tree_report(other, json.loads(saved.read_text(encoding="utf-8")))
+    other.commit()
+    assert export_tree(other) == source
+    assert reloaded.nodes_created == 3
 
 
 def test_export_carries_own_values_kinds_and_declarations(session, built):
