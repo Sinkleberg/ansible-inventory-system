@@ -47,6 +47,20 @@ def test_import_refusals(editor, seeded):
     assert current_rev(editor) == rev
 
 
+def test_reimport_rejects_a_different_root_kind(editor, viewer, session, seeded):
+    rev = current_rev(editor)
+    audits = _audits(session)
+    root = viewer.get("/api/v1/nodes/all").json()
+    tree = {"all": {"kind": "group", "meta": {"asset_id": "0007"}}}
+
+    for dry_run in (True, False):
+        refused = editor.post("/api/v1/import", json={"tree": tree, "dry_run": dry_run}, if_match=rev)
+        assert refused.status_code == 422
+        assert "root" in refused.json()["detail"]
+        assert current_rev(editor) == rev and _audits(session) == audits
+        assert viewer.get("/api/v1/nodes/all").json()["meta"] == root["meta"]
+
+
 def test_reimport_names_and_metadata_are_previewed_and_revertible(editor, viewer, seeded):
     def put(fields, rev, *, dry=False):
         tree = {"all": {"children": {"example-tools": {"kind": "group", **fields}}}}

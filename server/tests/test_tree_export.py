@@ -482,6 +482,36 @@ def test_cli_export_tree_round_trip(tmp_path):
     assert "root cannot be re-rooted" in _ais(a, "export-tree", "--as", "all.x", ok=False).stderr
 
 
+@pytest.mark.parametrize("flags", [[], ["--ancestor-vars"]])
+def test_cli_subtree_file_preserves_existing_parent_inventory_name(tmp_path, flags):
+    db = tmp_path / "inventory.db"
+    fresh_db = tmp_path / "fresh.db"
+    src = tmp_path / "tree.yml"
+    src.write_text(yaml.safe_dump(TREE))
+    _ais(db, "import", str(src))
+
+    child = f"{EAST}.web-tier"
+    saved = tmp_path / "saved-child.yml"
+    saved.write_text(_ais(db, "export-tree", "--subtree", child, *flags).stdout)
+    updated = tmp_path / "renamed-parent.yml"
+    nodes = {"dc-east-1": {"inventory_name": "renamed_east", "children": {"web-tier": {"meta": {"edited": True}}}}}
+    for parent in ("prod", "commercial"):
+        nodes = {parent: {"children": nodes}}
+    updated.write_text(yaml.safe_dump({"all": {"children": nodes}}))
+    _ais(db, "import", str(updated))
+
+    _ais(db, "import", str(saved))
+    parent = yaml.safe_load(_ais(db, "export-tree", "--subtree", EAST).stdout)
+    dc = parent["all"]["children"]["commercial"]["children"]["prod"]["children"]["dc-east-1"]
+    assert dc["inventory_name"] == "renamed_east"
+    assert dc["children"]["web-tier"]["meta"] == {"edited": True}
+
+    _ais(fresh_db, "import", str(saved))
+    parent = yaml.safe_load(_ais(fresh_db, "export-tree", "--subtree", EAST).stdout)
+    dc = parent["all"]["children"]["commercial"]["children"]["prod"]["children"]["dc-east-1"]
+    assert dc["inventory_name"] == "east1"
+
+
 def test_subtree_export_carries_the_profiles_it_uses(session, built, other):
     """Issue 22: a subtree export names the profiles attached inside it (with their values at
     the revision, and the definitions their keys use); with ``ancestor_vars`` the spine's too,

@@ -378,11 +378,13 @@ The API form is `GET /api/v1/tree?subtree=all.commercial.prod.dc1&as=all.commerc
 - The copy carries the variable declarations its values use; importing them changes nothing
   when they already match.
 
-A subtree export keeps the chain from `all` down to the subtree, so the file still starts at
-`all`, but those parents carry only their kind: importing it never overwrites the values of
-the parents in the destination. Add `--ancestor-vars` (`ancestor_vars=true`) for a file that
-stands on its own (the parents' own values included), for example to load one datacenter into
-an empty test server.
+A subtree export keeps the chain from `all` down to the subtree. Each parent retains its kind.
+The export marks a parent's `inventory_name` with `inventory_name_on_create: true` so it can
+name a missing parent while preserving the name of an existing one. Add `--ancestor-vars`
+(`ancestor_vars=true`) to include the parents' own values, for example to load one datacenter
+into an empty test server. Saved subtree files without the creation-only marker still treat a listed
+name as an explicit update. Before applying such a file over a renamed parent, mark the
+parent name as creation-only or remove it.
 
 ### The web UI
 

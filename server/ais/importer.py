@@ -309,7 +309,8 @@ def import_tree_report(
     that its restores share its one revision; the counts are then this import's own).
     Additive: creates missing nodes and sets the given variables, definitions and tag
     memberships; never deletes, moves or re-kinds anything, and never removes a tag member.
-    Explicit inventory names and metadata replace the stored fields. A restore disables
+    Explicit inventory names and metadata replace the stored fields unless a name is
+    marked as a creation default for a subtree ancestor. A restore disables
     updates to existing node fields so the exported ancestor chain stays structural.
 
     Profiles: a missing profile is created; an existing one gets the given ``description``
@@ -320,6 +321,11 @@ def import_tree_report(
     subtree, the way the export's ancestors are structure only."""
     if not isinstance(data, dict) or "all" not in data:
         raise ImportError_("top-level 'all' is required")
+    root_spec = data["all"]
+    if not isinstance(root_spec, dict):
+        raise ImportError_("top-level 'all' must be an object")
+    if root_spec.get("kind", NodeKind.all.value) != NodeKind.all.value:
+        raise ImportError_("the root 'all' must have kind 'all'")
     nodes_before = variables_before = 0
     if rev is None:
         rev = Revision(actor=actor, source="import", message=message or "bulk import", change=current_change())
@@ -355,7 +361,7 @@ def import_tree_report(
     changed_profiles = _import_profiles(session, data.get("profiles"), rev, converge=profile_values)
     root = get_or_create_node(session, None, "all", NodeKind.all, rev)
     node_fields_before: dict[str, Any] = {}
-    attachments = _import_node(session, root, data["all"], rev, node_fields_before, update_existing_node_fields)
+    attachments = _import_node(session, root, root_spec, rev, node_fields_before, update_existing_node_fields)
     session.flush()
     tags_before: dict[str, Any] = {}
     changed_tags = _import_tags(session, data.get("tags"), tags_before)
@@ -503,7 +509,8 @@ def _set_profiles(session: Session, node: Node, spec: dict[str, Any], rev: Revis
 def _set_imported_fields(
     node: Node, spec: dict[str, Any], rev: Revision, before: dict[str, Any], update_existing: bool
 ) -> None:
-    if not update_existing and node.created_rev != rev.id:
+    exists = node.created_rev != rev.id
+    if not update_existing and exists:
         return
     if "inventory_name" not in spec and "meta" not in spec:
         return
@@ -512,6 +519,11 @@ def _set_imported_fields(
     meta = spec.get("meta", prior_meta)
     if inventory_name is not None and not isinstance(inventory_name, str):
         raise ImportError_(f"{node.path}: 'inventory_name' must be a string or null")
+    name_on_create = spec.get("inventory_name_on_create", False)
+    if not isinstance(name_on_create, bool):
+        raise ImportError_(f"{node.path}: 'inventory_name_on_create' must be a boolean")
+    if name_on_create and exists:
+        inventory_name = node.inventory_name
     if node.kind is NodeKind.host and inventory_name:
         raise ImportError_(f"{node.path}: hosts have no inventory_name")
     if not isinstance(meta, dict):
@@ -524,7 +536,7 @@ def _set_imported_fields(
             raise ImportError_(f"{node.path}: 'meta' must contain JSON values") from exc
     if inventory_name == node.inventory_name and not meta_changed:
         return
-    if node.created_rev != rev.id:
+    if exists:
         before.setdefault(node.path, {"inventory_name": node.inventory_name, "meta": copy.deepcopy(prior_meta)})
     node.inventory_name = inventory_name
     if meta_changed:

@@ -136,8 +136,8 @@ the first time at a revision), subtree export 0.10 s, render 0.01 s, `ansible-in
   same tree is a no-op (`tests/test_tree_export.py`: empty database, delete + restore at a past
   revision, clone with `as`). Anything new the tree can hold that changes the export (a
   column, a node attribute) must be exportable *and* importable, or be listed as left out in
-  the guide. A subtree's ancestors are structure only unless
-  `ancestor_vars`: a restore must not roll the parents back. `ais.restore.restore_subtree`
+  the guide. A subtree's ancestor names are creation defaults. Ancestor values are
+  omitted unless `ancestor_vars`: a restore must not roll the parents back. `ais.restore.restore_subtree`
   (`POST /nodes/restore`, `ais restore`) is exactly `export_tree(session, R, path)` then
   `import_tree_report` in-process with existing node fields kept, plus the id map.
 - **The CLI writes like the API.** `ais import` (`cli._import`) takes `lock_for_write`, checks the

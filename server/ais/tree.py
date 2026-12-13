@@ -85,11 +85,10 @@ def export_tree(
     """The tree (or the subtree at ``subtree``) as of ``revision``, in the import format.
 
     A subtree export keeps the chain ``all`` → … → the subtree's parent, so the document
-    still starts at ``all``. Those ancestors carry their kind and ``inventory_name`` only,
-    unless ``ancestor_vars``: the import is additive, so their values would overwrite the
-    destination's (a restore must not roll the parents back). With ``ancestor_vars`` the
-    document is self-contained: imported into an empty database, every exported host
-    resolves exactly as it did.
+    still starts at ``all``. Those ancestors carry their kind and a creation-only
+    ``inventory_name``. Variable and profile values are omitted unless ``ancestor_vars``.
+    With ``ancestor_vars`` the document is self-contained: imported into an empty
+    database, every exported host resolves exactly as it did.
 
     ``as_path`` re-roots the subtree for a clone: the subtree's root becomes that path, every
     node and tag member below moves with it, and the new chain of ancestors is described by
@@ -144,6 +143,7 @@ def export_tree(
             doc["kind"] = kind.value
         if inventory_name:
             doc["inventory_name"] = inventory_name
+            doc["inventory_name_on_create"] = True
         if attached:
             doc["profiles"] = attached
             used_profiles.update(attached)
